@@ -1,19 +1,38 @@
 # Blueprint Técnico y Comercial: Plantilla de Reservas y Citas (MVP)
 
-Este documento es la guía de construcción del MVP. Úsalo para no desviarte del alcance comercial.
+Guía de construcción del MVP. No te desvíes del alcance comercial ni de la barra de ingeniería.
+
+## 0. Doble objetivo (producción + portfolio senior)
+
+Este producto se construye para que se pueda **enseñar**, no solo para que “compile”:
+
+| Cara | Criterio de éxito |
+| --- | --- |
+| **Demo en producción** | URL pública HTTPS; un desconocido reserva en el móvil, recibe correo, cancela y el dueño ve la cita en `/admin` sin explicación |
+| **Repo para CTOs** | En ~20 minutos de lectura se entiende el modelo, la integridad de agenda, el contrato API y que hay tests/despliegue serios |
+
+Implicaciones de diseño:
+
+- Prioriza reglas de negocio defendibles (exclusión gist, tokens opacos, timezone UTC) frente a features decorativas.
+- La instancia demo usa datos realistas de un nicho y se resetea; no es un entorno sucio de desarrollo expuesto.
+- El README es la portada del portfolio: enlaza la demo, el contrato y el orden de lectura del código.
+- Todo lo que entre en `main` debe poder mostrarse en producción o justificarse como cimiento inmediato de esa demo.
+
+Detalle operativo de calidad: `AGENTS.md`.
 
 ## 1. Objetivo y Regla de Alcance
 
-El objetivo no es construir un SaaS multitenant complejo tipo Calendly, sino una aplicación de **instancia única altamente configurable (white-label)** que puedas desplegar en tu servidor como demo hoy y clonar/adaptar en menos de 2 horas para cada negocio local que te contrate (clínicas, centros de estética, entrenadores, academias o despachos).
+El objetivo no es un SaaS multitenant tipo Calendly, sino una **instancia única white-label** que despliegas como demo hoy y clonas/adaptas en menos de 2 horas para cada negocio local (clínicas, estética, entrenadores, academias, despachos).
 
 ### Entra en la v1
 
 - Reserva móvil en 3 pasos sin registro de usuario
 - Gestión de horarios por profesional y servicio
-- Prevención estricta de solapamientos
+- Prevención estricta de solapamientos (en PostgreSQL)
 - Confirmación por correo con enlace de cancelación/reprogramación en 1 clic
 - Panel de administración diario
 - Modo demo precargado
+- Despliegue reproducible (Compose + Caddy) con URL pública
 
 ### Queda fuera de la v1
 
@@ -21,6 +40,7 @@ El objetivo no es construir un SaaS multitenant complejo tipo Calendly, sino una
 - Recordatorios por WhatsApp Business API (fase 2)
 - Multi-empresa en la misma base de datos
 - Aplicaciones móviles nativas
+- Analítica avanzada, i18n completa o un design system genérico
 
 ## 2. Stack Técnico
 
@@ -132,12 +152,13 @@ Agenda del día, filtro por profesional, bloqueo rápido, pestañas de servicios
 
 | Día | Entregables | Criterio de cierre |
 | --- | --- | --- |
-| 1 | FastAPI, modelos, Alembic con EXCLUDE, motor de disponibilidad, tests, `seed.py` clínica | pytest verde + Swagger |
-| 2 | Flujo 3 pasos, `.ics`, `/cita/:token`, `/admin`, Acceso Demo | Reservar desde móvil, correo en Mailpit, ver cita en admin |
-| 3 | Docker Compose + Caddy, cron de reset demo, vídeo Loom 60s | HTTPS público + vídeo de venta |
+| 1 | FastAPI, modelos, Alembic con EXCLUDE, motor de disponibilidad, tests de reglas, `seed.py` clínica | `pytest` + `mypy --strict` verdes; Swagger operativo; un CTO puede leer el modelo y la exclusión gist |
+| 2 | Flujo 3 pasos mobile-first, `.ics`, `/cita/:token`, `/admin`, Acceso Demo | Flujo feliz local: reservar → Mailpit → admin; UI presentable en móvil sin scripts |
+| 3 | Compose + Caddy, reset demo, README con URL, vídeo Loom 60s | **HTTPS público** usable en venta fría + repo listo para compartir con un CTO |
 
 ## 9. Argumentario Comercial
 
 - **Implantación:** 450 € – 750 € (pago único: marca, servicios, horarios, dominio)
 - **Mantenimiento opcional:** 30 € – 50 €/mes (hosting, copias, soporte)
-- **Gancho:** demo del sector lista; reserva en ~20 segundos desde el móvil sin coger el teléfono
+- **Gancho al negocio:** “Demo en producción con vuestro tipo de servicios; un cliente reserva en ~20 s desde el móvil.”
+- **Gancho técnico (si el interlocutor es técnico):** “La agenda no se rompe a golpes de carrera: el solape lo rechaza PostgreSQL; el código y los tests están en el repo.”
