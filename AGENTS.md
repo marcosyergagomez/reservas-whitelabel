@@ -18,6 +18,20 @@ Antes de cambiar comportamiento, lee:
 
 Si el código y `SPEC.md` dicen cosas distintas, actualiza los dos en el mismo cambio.
 
+## Identidad Git (obligatorio)
+
+**Siempre** los `commit` y los `push` de este repositorio se hacen como la cuenta **`marcosyergagomez`**. Sin excepciones.
+
+- Author y committer: `marcosyergagomez` / `347338504+marcosyergagomez@users.noreply.github.com`
+- Remote: `https://github.com/marcosyergagomez/reservas-whitelabel.git` (o el SSH equivalente de esa cuenta)
+- Autenticación `gh` / credenciales: cuenta activa **`marcosyergagomez`**
+- **Prohibido** añadir `Co-authored-by: Cursor`, `cursoragent` u otros coautores automáticos
+- **Prohibido** commitear o pushear como `MarcosYerga`, `cursoragent` u otra identidad
+- Si Cursor u otra herramienta inyecta coautoría, quítala del mensaje **antes** de crear el commit
+- Si un commit ya quedó mal atribuido, reescribe el historial local y haz force-push solo en este repo y solo para corregir identidad — no dejes a Cursor en Contributors
+
+Este repo es portfolio personal: la historia de git debe mostrar un solo contribuyente humano, `marcosyergagomez`.
+
 ## Barra de calidad (nivel senior)
 
 Escribe código que un CTO pueda auditar en 20 minutos y concluir “esto está bajo control”:
