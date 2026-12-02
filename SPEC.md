@@ -66,7 +66,8 @@ Toda la identidad y reglas del negocio viven en `business_settings`. El frontend
   "max_advance_days": 30,
   "cancellation_limit_hours": 12,
   "contact_phone": "+34 600 000 000",
-  "address": "Calle Mayor 14, Madrid"
+  "address": "Calle Mayor 14, Madrid",
+  "demo_mode": true
 }
 ```
 
@@ -139,6 +140,7 @@ Notas de contrato:
 - `PATCH /api/admin/appointments/{id}/status`
 - `POST /api/admin/blocks`
 - CRUD `/api/admin/services`, `/api/admin/staff`, `/api/admin/settings`
+- Horarios: `GET|POST /api/admin/staff/{id}/schedules`, `PATCH|DELETE /api/admin/schedules/{id}`
 
 ## 7. Pantallas Mínimas
 
