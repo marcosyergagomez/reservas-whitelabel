@@ -134,8 +134,5 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 MVP listo para portfolio: integridad de agenda en PostgreSQL, flujo público + gestión por token, panel admin, deploy Compose/Caddy y demo en [marcosyergagomez.com/whitelabel](https://marcosyergagomez.com/whitelabel).
 
-## Follow-ups
 
-- Pegar Loom del flujo feliz cuando esté grabado  
-- Smoke `compose up` extremo a extremo en cada VPS nuevo (CI ya valida `config` + `build`)  
 
