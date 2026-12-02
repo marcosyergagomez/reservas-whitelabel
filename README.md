@@ -38,9 +38,7 @@ ssh -L 8025:127.0.0.1:8025 user@tu-vps
 # luego http://127.0.0.1:8025 en tu máquina
 ```
 
-### Vídeo (~60 s)
 
-> Placeholder Loom: pega aquí la URL del vídeo del flujo feliz cuando esté grabado.
 
 ## Publicar la demo (Compose + Caddy)
 
