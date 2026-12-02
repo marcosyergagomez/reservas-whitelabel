@@ -59,11 +59,16 @@ git clone https://github.com/marcosyergagomez/reservas-whitelabel.git
 cd reservas-whitelabel
 cp deploy/.env.example deploy/.env
 # Edita DOMAIN, PUBLIC_BASE_URL, ACME_EMAIL, ADMIN_PASSWORD, JWT_SECRET, POSTGRES_PASSWORD
+# Para escaparate: DEMO_MODE=true SEED_ON_START=true SMTP_HOST=mailpit SMTP_STARTTLS=false
 
+# Cliente (sin Mailpit / reset):
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+
+# Escaparate demo (perfil demo = Mailpit + reset periódico):
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo up -d --build
 ```
 
-Levanta: PostgreSQL, API (migraciones + seed inicial), frontend, Mailpit (SMTP interno + UI en loopback), Caddy (HTTPS automático) y un worker que **resetea los datos demo** cada `DEMO_RESET_HOURS` (por defecto 6 h).
+Con `--profile demo` levanta además Mailpit (SMTP interno + UI en loopback) y el worker que **resetea los datos demo** cada `DEMO_RESET_HOURS` (por defecto 6 h).
 
 **Validación en CI:** el workflow ejecuta `docker compose … config` y `build` de las imágenes. Un `compose up` extremo a extremo en VPS real sigue siendo responsabilidad del operador (DNS + puertos).
 
@@ -76,13 +81,13 @@ Levanta: PostgreSQL, API (migraciones + seed inicial), frontend, Mailpit (SMTP i
 Para la **demo pública** del portfolio:
 
 - `DEMO_MODE=true`, `SEED_ON_START=true`
-- Mantén `demo-reset` y `mailpit`
+- `docker compose … --profile demo up`
 - `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_STARTTLS=false`
 
 Para un **cliente real**:
 
 - Deja `DEMO_MODE=false`, `SEED_ON_START=false`
-- Quita los servicios `demo-reset` y `mailpit`
+- `docker compose … up` **sin** `--profile demo` (no arranca Mailpit/reset)
 - Apunta `SMTP_HOST` / `SMTP_PORT` / `SMTP_FROM` al proveedor
 - Si el proveedor lo exige: `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS=true`
 

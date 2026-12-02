@@ -16,12 +16,19 @@ _PHONE = re.compile(r"^\+?[\d\s().-]{6,40}$")
 
 
 def _safe_url(value: str | None) -> str | None:
+    """Allow only relative paths or http(s) URLs (aligned with frontend branding)."""
     if value is None or value == "":
         return None
     stripped = value.strip()
     lowered = stripped.lower()
     if lowered.startswith(("javascript:", "data:", "vbscript:")):
         raise ValueError("URL no puede usar esquemas inseguros.")
+    if not (
+        stripped.startswith("/")
+        or lowered.startswith("https://")
+        or lowered.startswith("http://")
+    ):
+        raise ValueError("URL debe ser una ruta relativa (/…) o http(s).")
     return stripped
 
 

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.agenda_lock import lock_agenda
 from app.availability import get_business_settings
 from app.models import (
     Appointment,
@@ -162,6 +163,9 @@ async def create_block(session: AsyncSession, data: BlockCreate) -> BlockOut:
         ).scalar_one_or_none()
         if staff is None:
             raise AdminError("Profesional no encontrado.", 404)
+
+    # Same locks as booking so a block cannot land mid-reservation.
+    await lock_agenda(session, data.staff_id)
 
     block = ScheduleBlock(
         id=uuid4(),

@@ -16,6 +16,7 @@ import {
   priceLabel,
   todayInTimezone,
 } from "../lib/datetime";
+import { isSafeLogoUrl } from "../lib/brand";
 import { buildIcs, downloadIcs } from "../lib/ics";
 
 type Step = 1 | 2 | 3;
@@ -418,17 +419,6 @@ export default function BookingPage({ config }: Props) {
       </p>
     </section>
   );
-}
-
-function isSafeLogoUrl(value: string | null): value is string {
-  if (!value) {
-    return false;
-  }
-  const lowered = value.trim().toLowerCase();
-  if (lowered.startsWith("javascript:") || lowered.startsWith("data:") || lowered.startsWith("vbscript:")) {
-    return false;
-  }
-  return lowered.startsWith("/") || lowered.startsWith("https://") || lowered.startsWith("http://");
 }
 
 function BrandHeader({ config }: { config: BusinessConfig }) {

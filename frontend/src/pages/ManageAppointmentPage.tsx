@@ -31,6 +31,7 @@ export default function ManageAppointmentPage({ config }: Props) {
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [justRescheduled, setJustRescheduled] = useState(false);
+  const [emailFailed, setEmailFailed] = useState(false);
 
   const days = useMemo(() => {
     const start = todayInTimezone(config.timezone);
@@ -141,6 +142,7 @@ export default function ManageAppointmentPage({ config }: Props) {
       setPicking(false);
       setSelectedSlot(null);
       setJustRescheduled(true);
+      setEmailFailed(updated.email_sent === false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo cambiar la hora.");
     } finally {
@@ -212,6 +214,13 @@ export default function ManageAppointmentPage({ config }: Props) {
       {error ? (
         <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
+        </p>
+      ) : null}
+
+      {emailFailed && !cancelled ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          La hora se actualizó, pero no pudimos enviar el correo. Guarda el enlace de esta
+          pantalla para gestionar la cita.
         </p>
       ) : null}
 

@@ -7,11 +7,12 @@ from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.agenda_lock import lock_agenda
 from app.availability import (
     compute_availability,
     get_business_settings,
@@ -152,10 +153,7 @@ async def _assert_no_blocking_schedule(
     occupy_end_utc: datetime,
 ) -> None:
     """Re-check blocks inside the write path (mitigates TOCTOU vs admin blocks)."""
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-        {"key": f"staff-agenda:{staff_id}"},
-    )
+    await lock_agenda(session, staff_id)
     hit = (
         await session.execute(
             select(ScheduleBlock.id)
