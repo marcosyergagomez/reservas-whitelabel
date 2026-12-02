@@ -19,6 +19,8 @@ os.environ.setdefault(
 )
 os.environ["DEMO_MODE"] = "true"
 os.environ.setdefault("SLOT_STEP_MINUTES", "15")
+os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-for-prod-32b!")
 
 from app.config import get_settings  # noqa: E402
 from app.db import Base, get_session  # noqa: E402

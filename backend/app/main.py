@@ -5,12 +5,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import appointments_routes, availability_routes, catalog, config_routes
+from app.api import (
+    admin_routes,
+    appointments_routes,
+    availability_routes,
+    catalog,
+    config_routes,
+)
 
 app = FastAPI(
     title="Reservas white-label",
     description="API de citas para un solo negocio. Integridad de agenda en PostgreSQL.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -25,6 +31,7 @@ app.include_router(config_routes.router, prefix="/api")
 app.include_router(catalog.router, prefix="/api")
 app.include_router(availability_routes.router, prefix="/api")
 app.include_router(appointments_routes.router, prefix="/api")
+app.include_router(admin_routes.router, prefix="/api")
 
 
 @app.exception_handler(RequestValidationError)

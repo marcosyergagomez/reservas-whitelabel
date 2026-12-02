@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.availability import get_business_settings
+from app.config import get_settings
 from app.db import get_session
 from app.schemas import ConfigResponse
 
@@ -30,4 +31,5 @@ async def read_config(session: AsyncSession = Depends(get_session)) -> ConfigRes
         cancellation_limit_hours=biz.cancellation_limit_hours,
         contact_phone=biz.contact_phone,
         address=biz.address,
+        demo_mode=get_settings().demo_mode,
     )

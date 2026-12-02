@@ -18,6 +18,9 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://reservas:reservas@localhost:5432/reservas"
     )
     demo_mode: bool = False
+    admin_password: str = "cambia-esta-clave"
+    jwt_secret: str = "cambia-este-secreto-jwt"
+    jwt_expire_hours: int = 12
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_from: str = "noreply@citas.local"
