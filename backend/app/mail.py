@@ -24,23 +24,29 @@ class AppointmentMailPayload:
     manage_url: str
 
 
+def _sanitize_header(value: str) -> str:
+    """Strip CR/LF to prevent SMTP header injection."""
+    return value.replace("\r", " ").replace("\n", " ").strip()
+
+
 def _build_message(payload: AppointmentMailPayload, from_addr: str) -> EmailMessage:
+    business = _sanitize_header(payload.business_name)
     msg = EmailMessage()
-    msg["Subject"] = f"Cita confirmada — {payload.business_name}"
-    msg["From"] = from_addr
-    msg["To"] = payload.to_email
+    msg["Subject"] = _sanitize_header(f"Cita confirmada — {business}")
+    msg["From"] = _sanitize_header(from_addr)
+    msg["To"] = _sanitize_header(payload.to_email)
     msg.set_content(
         "\n".join(
             [
-                f"Hola {payload.client_name},",
+                f"Hola {_sanitize_header(payload.client_name)},",
                 "",
-                f"Tu cita en {payload.business_name} está confirmada.",
-                f"Servicio: {payload.service_name}",
-                f"Profesional: {payload.staff_name}",
-                f"Fecha y hora: {payload.start_local}",
+                f"Tu cita en {business} está confirmada.",
+                f"Servicio: {_sanitize_header(payload.service_name)}",
+                f"Profesional: {_sanitize_header(payload.staff_name)}",
+                f"Fecha y hora: {_sanitize_header(payload.start_local)}",
                 "",
                 "Para ver o cancelar tu cita:",
-                payload.manage_url,
+                _sanitize_header(payload.manage_url),
                 "",
                 "Gracias.",
             ]
@@ -67,7 +73,7 @@ async def send_appointment_confirmation(payload: AppointmentMailPayload) -> None
     """Send confirmation; failures are logged so booking still succeeds."""
     try:
         await asyncio.to_thread(_send_smtp, payload)
-    except OSError:
+    except (OSError, smtplib.SMTPException):
         logger.exception(
             "fallo_envio_correo to=%s business=%s",
             payload.to_email,

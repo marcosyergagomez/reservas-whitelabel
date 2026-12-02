@@ -87,6 +87,9 @@ async def list_admin_appointments(
     end = truncate_to_minute(to_at)
     if end <= start:
         raise AdminError("El rango 'to' debe ser posterior a 'from'.", 422)
+    # Cap range to keep admin agenda queries cheap and avoid accidental full-table scans.
+    if end - start > timedelta(days=62):
+        raise AdminError("El rango máximo de agenda es de 62 días.", 422)
 
     stmt = (
         select(Appointment)
@@ -136,8 +139,14 @@ async def patch_appointment_status(
 
     appt.status = new_status
     await session.commit()
-    await session.refresh(appt, attribute_names=["service", "staff"])
-    return _appointment_out(appt, biz.timezone)
+    loaded = (
+        await session.execute(
+            select(Appointment)
+            .options(selectinload(Appointment.service), selectinload(Appointment.staff))
+            .where(Appointment.id == appointment_id)
+        )
+    ).scalar_one()
+    return _appointment_out(loaded, biz.timezone)
 
 
 async def create_block(session: AsyncSession, data: BlockCreate) -> BlockOut:

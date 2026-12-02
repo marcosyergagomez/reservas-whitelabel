@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, time
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import AppointmentStatus
+
+_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
 
 
 class ConfigResponse(BaseModel):
@@ -247,7 +251,7 @@ class SettingsUpdate(BaseModel):
     business_name: str | None = Field(default=None, min_length=2, max_length=200)
     niche_label_staff: str | None = Field(default=None, min_length=1, max_length=80)
     niche_label_service: str | None = Field(default=None, min_length=1, max_length=80)
-    primary_color: str | None = Field(default=None, min_length=4, max_length=20)
+    primary_color: str | None = Field(default=None, min_length=7, max_length=7)
     logo_url: str | None = Field(default=None, max_length=500)
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     min_advance_hours: int | None = Field(default=None, ge=0, le=168)
@@ -255,3 +259,23 @@ class SettingsUpdate(BaseModel):
     cancellation_limit_hours: int | None = Field(default=None, ge=0, le=168)
     contact_phone: str | None = Field(default=None, max_length=40)
     address: str | None = Field(default=None, max_length=300)
+
+    @field_validator("primary_color")
+    @classmethod
+    def primary_color_must_be_hex(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if not _HEX_COLOR.fullmatch(value):
+            raise ValueError("primary_color debe ser un color hexadecimal #RRGGBB.")
+        return value.upper()
+
+    @field_validator("logo_url")
+    @classmethod
+    def logo_url_must_be_safe(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        lowered = value.strip().lower()
+        if lowered.startswith(("javascript:", "data:", "vbscript:")):
+            raise ValueError("logo_url no puede usar esquemas inseguros.")
+        return value.strip()
+

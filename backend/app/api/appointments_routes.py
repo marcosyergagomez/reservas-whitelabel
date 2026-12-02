@@ -1,6 +1,8 @@
 """Public appointment create / manage / cancel."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.appointments import (
@@ -13,6 +15,8 @@ from app.db import get_session
 from app.schemas import AppointmentCreate, AppointmentCreated, AppointmentPublic
 
 router = APIRouter(tags=["appointments"])
+
+CancelTokenPath = Annotated[str, Path(min_length=20, max_length=64)]
 
 
 def _raise_appointment_error(exc: AppointmentError) -> None:
@@ -36,7 +40,7 @@ async def post_appointment(
     response_model=AppointmentCreated,
 )
 async def manage_appointment(
-    cancel_token: str,
+    cancel_token: CancelTokenPath,
     session: AsyncSession = Depends(get_session),
 ) -> AppointmentCreated:
     try:
@@ -51,7 +55,7 @@ async def manage_appointment(
     response_model=AppointmentPublic,
 )
 async def cancel_appointment(
-    cancel_token: str,
+    cancel_token: CancelTokenPath,
     session: AsyncSession = Depends(get_session),
 ) -> AppointmentPublic:
     try:

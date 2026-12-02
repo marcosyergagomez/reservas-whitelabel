@@ -176,6 +176,28 @@ async def test_admin_settings_and_service_update(
     assert settings.json()["business_name"] == "Clínica Fisioterapia Centro Demo"
     assert settings.json()["demo_mode"] is True
 
+    bad_color = await client.patch(
+        "/api/admin/settings",
+        json={"primary_color": "red; } body { display:none"},
+        headers=headers,
+    )
+    assert bad_color.status_code == 422
+
+    ok_color = await client.patch(
+        "/api/admin/settings",
+        json={"primary_color": "#0f766e"},
+        headers=headers,
+    )
+    assert ok_color.status_code == 200
+    assert ok_color.json()["primary_color"] == "#0F766E"
+
+    oversized = await client.get(
+        "/api/admin/appointments",
+        params={"from": "2020-01-01T00:00:00Z", "to": "2030-01-01T00:00:00Z"},
+        headers=headers,
+    )
+    assert oversized.status_code == 422
+
     service_id = clinic["service"].id
     updated = await client.patch(
         f"/api/admin/services/{service_id}",

@@ -10,6 +10,7 @@ import type {
   StaffAdmin,
   WeeklySchedule,
 } from "../api/types";
+import { applyBrandColor } from "../lib/brand";
 import {
   addDays,
   dayBoundsIso,
@@ -86,10 +87,8 @@ export default function AdminPage({ config }: Props) {
     ]);
     setStaff(staffRows);
     setServices(serviceRows);
-    if (!scheduleStaffId && staffRows[0]) {
-      setScheduleStaffId(staffRows[0].id);
-    }
-  }, [scheduleStaffId]);
+    setScheduleStaffId((current) => current || staffRows[0]?.id || "");
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -99,13 +98,6 @@ export default function AdminPage({ config }: Props) {
     void (async () => {
       try {
         await refreshCatalog(token);
-        await loadAgenda(token);
-        if (tab === "brand") {
-          const current = await api.adminGetSettings(token);
-          if (!cancelled) {
-            setSettings(current);
-          }
-        }
       } catch (err) {
         if (!cancelled) {
           if (err instanceof ApiError && err.status === 401) {
@@ -118,7 +110,51 @@ export default function AdminPage({ config }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [token, loadAgenda, refreshCatalog, tab]);
+  }, [token, refreshCatalog]);
+
+  useEffect(() => {
+    if (!token || tab !== "agenda") {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        await loadAgenda(token);
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiError && err.status === 401) {
+            persistToken(null);
+          }
+          setError(err instanceof ApiError ? err.message : "Error al cargar la agenda.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, tab, loadAgenda]);
+
+  useEffect(() => {
+    if (!token || tab !== "brand") {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const current = await api.adminGetSettings(token);
+        if (!cancelled) {
+          setSettings(current);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : "Error al cargar la marca.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, tab]);
 
   useEffect(() => {
     if (!token || !scheduleStaffId || tab !== "schedules") {
@@ -442,7 +478,7 @@ export default function AdminPage({ config }: Props) {
           settings={settings}
           onSaved={(next) => {
             setSettings(next);
-            document.documentElement.style.setProperty("--brand", next.primary_color);
+            applyBrandColor(next.primary_color);
           }}
           onError={setError}
         />

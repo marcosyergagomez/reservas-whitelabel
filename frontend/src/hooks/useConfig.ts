@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { BusinessConfig } from "../api/types";
+import { applyBrandColor } from "../lib/brand";
 
 interface ConfigState {
   config: BusinessConfig | null;
@@ -23,7 +24,7 @@ export function useConfig(): ConfigState {
         if (cancelled) {
           return;
         }
-        document.documentElement.style.setProperty("--brand", config.primary_color);
+        applyBrandColor(config.primary_color);
         document.title = config.business_name;
         setState({ config, loading: false, error: null });
       } catch (err) {

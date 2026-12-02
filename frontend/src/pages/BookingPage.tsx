@@ -113,8 +113,27 @@ export default function BookingPage({ config }: Props) {
     };
   }, [step, serviceId, staffId, dateKey]);
 
-  const morning = slots.filter((s) => Number(formatTime(s.start_at, config.timezone).slice(0, 2)) < 14);
-  const afternoon = slots.filter(
+  // When "Sin preferencia", availability returns one slot per staff; show unique starts.
+  const displaySlots = useMemo(() => {
+    if (staffId !== null) {
+      return slots;
+    }
+    const seen = new Set<string>();
+    const unique: AvailabilitySlot[] = [];
+    for (const slot of slots) {
+      if (seen.has(slot.start_at)) {
+        continue;
+      }
+      seen.add(slot.start_at);
+      unique.push(slot);
+    }
+    return unique;
+  }, [slots, staffId]);
+
+  const morning = displaySlots.filter(
+    (s) => Number(formatTime(s.start_at, config.timezone).slice(0, 2)) < 14,
+  );
+  const afternoon = displaySlots.filter(
     (s) => Number(formatTime(s.start_at, config.timezone).slice(0, 2)) >= 14,
   );
 
@@ -128,7 +147,8 @@ export default function BookingPage({ config }: Props) {
     try {
       const result = await api.createAppointment({
         service_id: selectedService.id,
-        staff_id: staffId ?? selectedSlot.staff_id,
+        // Concrete slot always carries staff_id (SPEC §6); never invent another.
+        staff_id: selectedSlot.staff_id,
         start_at: selectedSlot.start_at,
         client_name: clientName.trim(),
         client_email: clientEmail.trim(),
@@ -308,7 +328,7 @@ export default function BookingPage({ config }: Props) {
                 timezone={config.timezone}
                 onSelect={setSelectedSlot}
               />
-              {slots.length === 0 ? (
+              {displaySlots.length === 0 ? (
                 <p className="text-sm text-ink/60">No hay huecos este día. Prueba otra fecha.</p>
               ) : null}
             </>
