@@ -64,4 +64,5 @@ npm run dev
 
 ## Estado
 
-Repositorio en fase de montaje: contrato y barra de calidad documentados; implementación según el plan de 3 días en `SPEC.md`.
+- **Día 1 (backend):** FastAPI + modelos + Alembic con `EXCLUDE` gist (`occupy_end_at`) + disponibilidad + seed clínica + tests de reglas. Swagger en `:8000/docs`.
+- **Día 2–3:** frontend, Compose/Caddy y demo pública — pendientes según `SPEC.md` §8.

@@ -39,7 +39,7 @@ Escribe código que un CTO pueda auditar en 20 minutos y concluir “esto está 
 - **Integridad donde importa:** el anti-solape vive en PostgreSQL (`EXCLUDE USING gist`), no solo en un `if` de Python. La API traduce el rechazo a **409**.
 - **Contratos explícitos:** rutas, estados (`confirmed` | `cancelled` | `completed` | `no_show`) y forma de `GET /api/config` no se inventan en el frontend.
 - **Tipado estricto:** `mypy --strict` en backend; TypeScript sin `any` en frontend.
-- **Pruebas de reglas, no de implementación:** solapes, turnos partidos, timezone, antelación mínima, cancelación fuera de plazo, demo-login solo con `DEMO_MODE`.
+- **Pruebas de reglas, no de implementación:** solapes (incl. buffer/`occupy_end_at`), turnos partidos, timezone, antelación mínima, cancelación fuera de plazo, demo-login solo con `DEMO_MODE`.
 - **Secretos fuera del artefacto:** nada de tokens, contraseñas o `.env` en commits, logs o respuestas.
 - **Diffs pequeños y con intención:** un PR cuenta *por qué*; no mezcla refactor cosmético con cambio de contrato.
 - **Producción primero:** lo que no se pueda enseñar en la URL pública o explicar en el README no es “casi listo”.
@@ -84,9 +84,11 @@ Marcas temporales en UTC (`TIMESTAMPTZ`); proyección con `business_settings.tim
 ## Integridad de citas
 
 - Extensión `btree_gist`
-- `EXCLUDE USING gist` sobre `staff_id` + `tstzrange(start_at, end_at)` donde `status = 'confirmed'`
+- `EXCLUDE USING gist` sobre `staff_id` + `tstzrange(start_at, occupy_end_at)` donde `status = 'confirmed'`
+- `occupy_end_at = end_at + buffer_minutes` (el cliente ve `end_at`; la agenda protege el buffer)
 - Conflicto → **409**, sin aplicar nada
 - El motor de `GET /api/availability` debe coincidir con esa regla (buffers, bloques, antelación)
+- `start_at` en escritura debe ser timezone-aware (offset o `Z`); naive → **422**
 - `cancel_token` = `secrets.token_urlsafe(32)`; nunca en logs ni listados públicos
 
 ## Módulos backend (no mezclar)

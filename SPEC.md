@@ -84,9 +84,11 @@ Todas las fechas y horas se almacenan en `TIMESTAMPTZ` (UTC) y se proyectan a `b
 | `staff_services` | staff_id, service_id | Relación N:M servicio ↔ profesional |
 | `weekly_schedules` | id, staff_id, day_of_week (0-6), start_time, end_time | Horario laboral recurrente (turnos partidos permitidos) |
 | `schedule_blocks` | id, staff_id (nullable), start_at, end_at, reason | Vacaciones, festivos o bloqueos; `staff_id` null cierra todo el negocio |
-| `appointments` | id, service_id, staff_id, client_*, start_at, end_at, status, cancel_token, notes | Reservas con token de gestión sin contraseña |
+| `appointments` | id, service_id, staff_id, client_*, start_at, end_at, occupy_end_at, status, cancel_token, notes | Reservas con token de gestión sin contraseña; `occupy_end_at = end_at + buffer` |
 
 ### Regla crítica de integridad
+
+`end_at` es el fin del servicio (lo que ve el cliente). `occupy_end_at` incluye el `buffer_minutes` del servicio y es lo que protege la agenda.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -94,12 +96,12 @@ ALTER TABLE appointments
 ADD CONSTRAINT no_overlapping_confirmed_appointments
 EXCLUDE USING gist (
   staff_id WITH =,
-  tstzrange(start_at, end_at) WITH &&
+  tstzrange(start_at, occupy_end_at) WITH &&
 )
 WHERE (status = 'confirmed');
 ```
 
-Si dos peticiones llegan al mismo milisegundo para el mismo hueco, PostgreSQL rechaza la segunda y la API responde **409 Conflict**.
+Si dos peticiones llegan al mismo milisegundo para el mismo hueco (o invaden el buffer), PostgreSQL rechaza la segunda y la API responde **409 Conflict**.
 
 ## 5. Motor de Cálculo de Disponibilidad
 
@@ -122,6 +124,12 @@ Entrada: `service_id`, `staff_id` (o “cualquiera”) y `date` (`YYYY-MM-DD`).
 - `POST /api/appointments`
 - `GET /api/appointments/manage/{cancel_token}`
 - `POST /api/appointments/manage/{cancel_token}/cancel`
+
+Notas de contrato:
+
+- Cada hueco de `GET /api/availability` trae `staff_id`. Si el cliente eligió un hueco concreto, `POST /api/appointments` debe reenviar ese `staff_id`. Solo omitirlo cuando la UI diga explícitamente «Sin preferencia» (el backend asigna el primer profesional libre, ordenado por nombre).
+- `start_at` debe ser timezone-aware (offset o `Z`); se normaliza al minuto. Naive → **422**.
+- `occupy_end_at` se fija al crear con el `buffer_minutes` del servicio. Si más adelante se cambia el buffer en admin, hay que recalcular `occupy_end_at` de las citas `confirmed` afectadas (no queda implícito).
 
 ### Administración (sesión/JWT)
 
