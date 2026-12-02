@@ -1,0 +1,28 @@
+{
+	# Let's Encrypt contact. Set ACME_EMAIL in deploy/.env.
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode gzip
+
+	handle /api* {
+		reverse_proxy api:8000
+	}
+
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	# Mailpit UI (container started with --webroot /mail/).
+	redir /mail /mail/
+	handle /mail* {
+		reverse_proxy mailpit:8025 {
+			header_up Host {host}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}
