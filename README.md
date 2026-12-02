@@ -17,18 +17,17 @@ No es un Calendly multitenant. Una instancia = un negocio. El valor es clonarla,
 
 ## Demo en producción
 
-> **URL pública HTTPS:** pendiente del operador (DNS A/AAAA + VPS).  
-> Cuando el dominio apunte al host y Caddy emita el certificado, sustituye esta línea por la URL real.
+**URL:** [https://marcosyergagomez.com/whitelabel](https://marcosyergagomez.com/whitelabel)
 
 **Credenciales / modo demo (escaparate):**
 
 - `DEMO_MODE=true` → botón **Acceso Demo** en `/admin` (sin contraseña de dueño)
 - Login admin clásico: usuario implícito + `ADMIN_PASSWORD` (solo en el servidor; nunca en el repo)
-- Correo de la demo: Mailpit **solo en loopback** del VPS (`127.0.0.1:8025`). No se publica en `https://DOMAIN/…` (los correos llevan PII).
+- Correo de la demo: Mailpit **solo en loopback** del VPS (`127.0.0.1:8025`). No se publica en la URL pública (los correos llevan PII).
 
 ### Cómo probar el flujo feliz
 
-1. Abre la URL en el móvil → elige tratamiento → hueco → datos mínimos → confirma (la UI ya muestra el enlace de gestión)  
+1. Abre [la demo](https://marcosyergagomez.com/whitelabel) en el móvil → elige tratamiento → hueco → datos mínimos → confirma  
 2. Desde `/cita/:token` (confirmación o correo): cancela o cambia la hora  
 3. Entra en `/admin` → **Acceso Demo** → comprueba la agenda del día  
 
@@ -41,8 +40,7 @@ ssh -L 8025:127.0.0.1:8025 user@tu-vps
 
 ### Vídeo (~60 s)
 
-> Placeholder Loom: pega aquí la URL del vídeo del flujo feliz cuando esté grabado.  
-> No hay URL de Loom todavía.
+> Placeholder Loom: pega aquí la URL del vídeo del flujo feliz cuando esté grabado.
 
 ## Publicar la demo (Compose + Caddy)
 
@@ -136,11 +134,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 ## Estado
 
-- **Día 1:** backend + EXCLUDE gist + disponibilidad + seed clínica + tests  
-- **Día 2:** admin JWT/demo-login + SMTP + frontend `/`, `/cita/:token`, `/admin`  
-- **Día 3:** `deploy/` (Compose + Caddy + Mailpit en loopback + reset demo) + README listo para URL HTTPS  
+MVP listo para portfolio: integridad de agenda en PostgreSQL, flujo público + gestión por token, panel admin, deploy Compose/Caddy y demo en [marcosyergagomez.com/whitelabel](https://marcosyergagomez.com/whitelabel).
 
-## Follow-ups explícitos (fuera de este cierre)
+## Follow-ups
 
-- Pegar URL pública HTTPS y Loom cuando el operador/DNS y el vídeo existan  
-- Smoke `compose up` extremo a extremo en un VPS real (CI ya valida `config` + `build`)  
+- Pegar Loom del flujo feliz cuando esté grabado  
+- Smoke `compose up` extremo a extremo en cada VPS nuevo (CI ya valida `config` + `build`)  
+

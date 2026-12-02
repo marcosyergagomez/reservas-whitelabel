@@ -9,9 +9,11 @@ if (!root) {
   throw new Error("No se encontró el elemento #root");
 }
 
+const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
+
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <App />
     </BrowserRouter>
   </StrictMode>,

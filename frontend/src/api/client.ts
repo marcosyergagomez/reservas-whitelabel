@@ -38,6 +38,15 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, message);
 }
 
+/** Prefix /api calls with Vite base (e.g. /whitelabel/api when hosted under a path). */
+function resolveApiPath(path: string): string {
+  if (!path.startsWith("/api")) {
+    return path;
+  }
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  return `${base}${path}`;
+}
+
 async function request<T>(
   path: string,
   init?: RequestInit & { token?: string },
@@ -50,7 +59,7 @@ async function request<T>(
     headers.set("Authorization", `Bearer ${init.token}`);
   }
 
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(resolveApiPath(path), { ...init, headers });
   if (!response.ok) {
     throw await parseError(response);
   }

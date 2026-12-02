@@ -1,0 +1,121 @@
+# Path-hosted demo under https://marcosyergagomez.com/whitelabel
+# Shares the existing Caddy edge (hexcampaign). Does NOT bind :80/:443.
+#
+#   docker compose -f deploy/docker-compose.portfolio.yml --env-file deploy/.env up -d --build
+
+name: whitelabel
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-reservas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-reservas}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-reservas} -d ${POSTGRES_DB:-reservas}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      default:
+        aliases: [whitelabel-postgres]
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8027:8025"
+    expose:
+      - "1025"
+    networks:
+      default:
+        aliases: [whitelabel-mailpit]
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: whitelabel-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-reservas}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-reservas}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-12}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@marcosyergagomez.com}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://marcosyergagomez.com/whitelabel}
+      SLOT_STEP_MINUTES: ${SLOT_STEP_MINUTES:-15}
+      SEED_ON_START: ${SEED_ON_START:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://marcosyergagomez.com}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 8
+    networks:
+      default:
+        aliases: [whitelabel-api]
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/whitelabel/}
+    image: whitelabel-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      default:
+        aliases: [whitelabel-web]
+
+  demo-reset:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: whitelabel-api
+    restart: unless-stopped
+    entrypoint: ["/app/demo_reset.sh"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-reservas}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-reservas}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      DEMO_RESET_HOURS: ${DEMO_RESET_HOURS:-6}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@marcosyergagomez.com}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://marcosyergagomez.com/whitelabel}
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: whitelabel_default

@@ -10,6 +10,7 @@ import type {
   StaffAdmin,
   WeeklySchedule,
 } from "../api/types";
+import BrandHeader, { SegmentBar } from "../components/BrandHeader";
 import { applyBrandColor } from "../lib/brand";
 import {
   addDays,
@@ -24,6 +25,8 @@ import TeamTab from "./admin/TeamTab";
 
 type Tab = "agenda" | "services" | "team" | "schedules" | "brand";
 
+const TAB_ORDER: Tab[] = ["agenda", "services", "team", "schedules", "brand"];
+
 const TOKEN_KEY = "reservas_admin_token";
 
 function statusLabel(status: AppointmentStatus): string {
@@ -36,6 +39,19 @@ function statusLabel(status: AppointmentStatus): string {
       return "Completada";
     case "no_show":
       return "No presentado";
+  }
+}
+
+function statusChipClass(status: AppointmentStatus): string {
+  switch (status) {
+    case "confirmed":
+      return "status-chip status-chip-confirmed";
+    case "cancelled":
+      return "status-chip status-chip-cancelled";
+    case "completed":
+      return "status-chip status-chip-completed";
+    case "no_show":
+      return "status-chip status-chip-no-show";
   }
 }
 
@@ -253,15 +269,13 @@ export default function AdminPage({ config }: Props) {
     [],
   );
 
+  const tabIndex = TAB_ORDER.indexOf(tab);
+
   if (!token) {
     return (
-      <section className="animate-rise space-y-5 pt-4">
-        <header>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/50">
-            Administración
-          </p>
-          <h1 className="mt-1 font-display text-3xl">{config.business_name}</h1>
-        </header>
+      <section className="animate-rise space-y-5">
+        <BrandHeader config={config} eyebrow="Administración" />
+        <SegmentBar total={3} activeIndex={0} />
         {config.demo_mode ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             Modo demo activo. Puedes entrar sin contraseña.
@@ -292,7 +306,7 @@ export default function AdminPage({ config }: Props) {
             Acceso Demo
           </button>
         ) : null}
-        <Link to="/" className="block text-center text-sm text-ink/50">
+        <Link to="/" className="block text-center text-sm font-semibold text-ink/50">
           Volver a la reserva
         </Link>
       </section>
@@ -300,20 +314,22 @@ export default function AdminPage({ config }: Props) {
   }
 
   return (
-    <section className="animate-rise space-y-4 pt-2">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/50">Panel</p>
-          <h1 className="font-display text-2xl">{config.business_name}</h1>
-        </div>
-        <button
-          type="button"
-          className="text-xs font-semibold text-ink/50"
-          onClick={() => persistToken(null)}
-        >
-          Salir
-        </button>
-      </header>
+    <section className="animate-rise space-y-5">
+      <BrandHeader
+        config={config}
+        eyebrow="Administración"
+        showContact={false}
+        trailing={
+          <button
+            type="button"
+            className="text-sm font-semibold text-ink/50"
+            onClick={() => persistToken(null)}
+          >
+            Salir
+          </button>
+        }
+      />
+      <SegmentBar total={TAB_ORDER.length} activeIndex={tabIndex < 0 ? 0 : tabIndex} />
 
       {config.demo_mode ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -321,13 +337,13 @@ export default function AdminPage({ config }: Props) {
         </div>
       ) : null}
 
-      <div className="flex gap-1 overflow-x-auto">
+      <div className="flex gap-2 overflow-x-auto pb-1">
         {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
-            className={`rounded-full px-3 py-2 text-sm font-semibold ${
-              tab === id ? "bg-[var(--brand)] text-white" : "bg-white/80 text-ink/70"
+            className={`chip min-w-fit shrink-0 px-3 py-2 text-sm font-semibold ${
+              tab === id ? "chip-active" : ""
             }`}
             onClick={() => setTab(id)}
           >
@@ -344,6 +360,7 @@ export default function AdminPage({ config }: Props) {
 
       {tab === "agenda" ? (
         <div className="space-y-4">
+          <h2 className="font-display text-xl">Agenda del día</h2>
           <div className="flex gap-2">
             <button type="button" className="btn-ghost px-3 py-2" onClick={() => setDay(addDays(day, -1))}>
               ←
@@ -404,16 +421,16 @@ export default function AdminPage({ config }: Props) {
               appointments.map((appt) => (
                 <article key={appt.id} className="rounded-2xl bg-white/90 p-4 shadow-soft">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold">
                         {formatTime(appt.start_at, config.timezone)} · {appt.service_name}
                       </p>
                       <p className="mt-1 text-sm text-ink/70">
                         {appt.client_name} · {appt.staff_name}
                       </p>
-                      <p className="mt-1 text-xs uppercase tracking-wide text-ink/45">
+                      <span className={`mt-2 ${statusChipClass(appt.status)}`}>
                         {statusLabel(appt.status)}
-                      </p>
+                      </span>
                     </div>
                   </div>
                   {appt.status === "confirmed" ? (

@@ -160,13 +160,13 @@ Detalle de la cita y cancelación / nueva hora sin llamar.
 
 Agenda del día, filtro por profesional, bloqueo rápido, pestañas de servicios/equipo/horarios/marca. Banner demo si `DEMO_MODE=true`.
 
-## 8. Plan de Ejecución (3 días)
+## 8. Plan de Ejecución (fases)
 
-| Día | Entregables | Criterio de cierre |
+| Fase | Entregables | Criterio de cierre |
 | --- | --- | --- |
-| 1 | FastAPI, modelos, Alembic con EXCLUDE, motor de disponibilidad, tests de reglas, `seed.py` clínica | `pytest` + `mypy --strict` verdes; Swagger operativo; un CTO puede leer el modelo y la exclusión gist |
-| 2 | Flujo 3 pasos mobile-first, `.ics`, `/cita/:token`, `/admin`, Acceso Demo | Flujo feliz local: reservar → Mailpit → admin; UI presentable en móvil sin scripts |
-| 3 | Compose + Caddy, reset demo, README con URL, vídeo Loom 60s | **HTTPS público** usable en venta fría + repo listo para compartir con un CTO |
+| Núcleo de agenda | FastAPI, modelos, Alembic con EXCLUDE, motor de disponibilidad, tests de reglas, `seed.py` clínica | `pytest` + `mypy --strict` verdes; Swagger operativo; un CTO puede leer el modelo y la exclusión gist |
+| Producto usable | Flujo 3 pasos mobile-first, `.ics`, `/cita/:token` (cancelar/reprogramar), `/admin`, Acceso Demo | Flujo feliz local: reservar → Mailpit → admin; UI presentable en móvil |
+| Escaparate | Compose + Caddy, reset demo, README con URL pública, vídeo Loom ~60s | **HTTPS público** usable en venta fría + repo listo para compartir con un CTO |
 
 ## 9. Argumentario Comercial
 

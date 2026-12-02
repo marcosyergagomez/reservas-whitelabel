@@ -8,9 +8,12 @@ RUN npm ci
 COPY index.html ./
 COPY vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
 COPY postcss.config.js tailwind.config.js ./
+COPY public ./public
 COPY src ./src
 
-RUN npm run build
+ARG VITE_BASE_PATH=/
+RUN printf 'VITE_BASE_PATH=%s\n' "$VITE_BASE_PATH" > .env.production.local \
+    && npm run build
 
 FROM nginx:1.27-alpine
 

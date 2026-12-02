@@ -76,3 +76,24 @@ body {
   box-shadow: inset 0 0 0 1px var(--brand);
   background: color-mix(in srgb, var(--brand) 8%, white);
 }
+
+.status-chip {
+  @apply inline-flex rounded-full px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-wide;
+}
+
+.status-chip-confirmed {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, white);
+}
+
+.status-chip-cancelled {
+  @apply bg-red-50 text-red-700;
+}
+
+.status-chip-completed {
+  @apply bg-emerald-50 text-emerald-800;
+}
+
+.status-chip-no-show {
+  @apply bg-ink/5 text-ink/60;
+}

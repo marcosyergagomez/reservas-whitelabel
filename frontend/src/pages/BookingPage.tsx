@@ -16,7 +16,7 @@ import {
   priceLabel,
   todayInTimezone,
 } from "../lib/datetime";
-import { isSafeLogoUrl } from "../lib/brand";
+import BrandHeader, { SegmentBar } from "../components/BrandHeader";
 import { buildIcs, downloadIcs } from "../lib/ics";
 
 type Step = 1 | 2 | 3;
@@ -217,7 +217,7 @@ export default function BookingPage({ config }: Props) {
   return (
     <section className="animate-rise space-y-5">
       <BrandHeader config={config} />
-      <StepDots step={step} />
+      <SegmentBar total={3} activeIndex={step - 1} />
 
       {error ? (
         <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -418,44 +418,6 @@ export default function BookingPage({ config }: Props) {
         </Link>
       </p>
     </section>
-  );
-}
-
-function BrandHeader({ config }: { config: BusinessConfig }) {
-  return (
-    <header className="space-y-2">
-      {isSafeLogoUrl(config.logo_url) ? (
-        <img
-          src={config.logo_url}
-          alt=""
-          className="h-12 w-12 rounded-xl object-cover"
-          width={48}
-          height={48}
-        />
-      ) : null}
-      <p
-        className="text-xs font-semibold uppercase tracking-[0.16em]"
-        style={{ color: "var(--brand)" }}
-      >
-        Reserva online
-      </p>
-      <h1 className="font-display text-3xl leading-tight text-ink">{config.business_name}</h1>
-      {config.address ? <p className="text-sm text-ink/60">{config.address}</p> : null}
-      {config.contact_phone ? <p className="text-sm text-ink/60">{config.contact_phone}</p> : null}
-    </header>
-  );
-}
-
-function StepDots({ step }: { step: Step }) {
-  return (
-    <div className="flex gap-2">
-      {[1, 2, 3].map((n) => (
-        <span
-          key={n}
-          className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-[var(--brand)]" : "bg-line"}`}
-        />
-      ))}
-    </div>
   );
 }
 

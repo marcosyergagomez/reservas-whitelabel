@@ -26,6 +26,18 @@ export function isSafeLogoUrl(value: string | null | undefined): value is string
   );
 }
 
+/** Resolve logo/asset URLs against the Vite base path (path-hosted demos). */
+export function resolvePublicAssetUrl(value: string): string {
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  if (value.startsWith("/")) {
+    return `${base}${value}`;
+  }
+  return `${base}/${value}`;
+}
+
 export function applyBrandColor(value: string): void {
   if (!isSafeBrandColor(value)) {
     return;
