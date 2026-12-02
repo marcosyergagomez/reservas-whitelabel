@@ -14,13 +14,8 @@
 		reverse_proxy api:8000
 	}
 
-	# Mailpit UI (container started with --webroot /mail/).
-	redir /mail /mail/
-	handle /mail* {
-		reverse_proxy mailpit:8025 {
-			header_up Host {host}
-		}
-	}
+	# Mailpit is intentionally NOT proxied here.
+	# Demo emails contain PII; the UI is bound to 127.0.0.1:8025 on the host only.
 
 	handle {
 		reverse_proxy frontend:80

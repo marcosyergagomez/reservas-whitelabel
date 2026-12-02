@@ -24,13 +24,20 @@ No es un Calendly multitenant. Una instancia = un negocio. El valor es clonarla,
 
 - `DEMO_MODE=true` → botón **Acceso Demo** en `/admin` (sin contraseña de dueño)
 - Login admin clásico: usuario implícito + `ADMIN_PASSWORD` (solo en el servidor; nunca en el repo)
-- Correo de la demo: UI Mailpit en `https://<DOMAIN>/mail/`
+- Correo de la demo: Mailpit **solo en loopback** del VPS (`127.0.0.1:8025`). No se publica en `https://DOMAIN/…` (los correos llevan PII).
 
 ### Cómo probar el flujo feliz
 
-1. Abre la URL en el móvil → elige tratamiento → hueco → datos mínimos → confirma  
-2. Abre `https://<DOMAIN>/mail/` → correo de confirmación → enlace `/cita/:token` → cancela  
+1. Abre la URL en el móvil → elige tratamiento → hueco → datos mínimos → confirma (la UI ya muestra el enlace de gestión)  
+2. Cancela desde `/cita/:token` (desde la confirmación o desde el correo)  
 3. Entra en `/admin` → **Acceso Demo** → comprueba la agenda del día  
+
+Para **inspeccionar el correo** en el escaparate (operador, no el público):
+
+```bash
+ssh -L 8025:127.0.0.1:8025 user@tu-vps
+# luego http://127.0.0.1:8025 en tu máquina
+```
 
 ### Vídeo (~60 s)
 
@@ -56,19 +63,26 @@ cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-Levanta: PostgreSQL, API (migraciones + seed inicial), frontend, Mailpit, Caddy (HTTPS automático) y un worker que **resetea los datos demo** cada `DEMO_RESET_HOURS` (por defecto 6 h).
+Levanta: PostgreSQL, API (migraciones + seed inicial), frontend, Mailpit (SMTP interno + UI en loopback), Caddy (HTTPS automático) y un worker que **resetea los datos demo** cada `DEMO_RESET_HOURS` (por defecto 6 h).
+
+**Validación en CI:** el workflow ejecuta `docker compose … config` y `build` de las imágenes. Un `compose up` extremo a extremo en VPS real sigue siendo responsabilidad del operador (DNS + puertos).
 
 **Bloqueo externo habitual:** sin DNS apuntando al host, Let's Encrypt no emite certificado. El artefacto `deploy/` está listo; falta solo la red del operador.
 
-Para un **cliente real**: `DEMO_MODE=false`, `SEED_ON_START=false`, quita el servicio `demo-reset`, y apunta `SMTP_*` a su proveedor (la v1 usa SMTP sin autenticación; Mailpit cubre el escaparate).
+### Cliente real (no escaparate)
+
+- `DEMO_MODE=false`, `SEED_ON_START=false`
+- Quita los servicios `demo-reset` y `mailpit`
+- Apunta `SMTP_HOST` / `SMTP_PORT` / `SMTP_FROM` al proveedor
+- Si el proveedor lo exige: `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS=true`
 
 ## Qué mirar primero (code review en ~20 minutos)
 
 1. **Modelo + EXCLUDE gist** — `backend/app/models.py` y migración `001_initial_schema` (`occupy_end_at`, status `confirmed`)  
 2. **Disponibilidad alineada** — `backend/app/availability.py` (buffer, bloques, antelación)  
-3. **Tests de reglas** — `backend/tests/test_overlap.py`, timezone, antelación, cancelación, demo-login  
+3. **Tests de reglas** — `backend/tests/test_overlap.py`, timezone, antelación, cancelación, demo-login, SMTP auth  
 4. **White-label** — `GET /api/config` → frontend sin nicho hardcodeado  
-5. **Deploy** — `deploy/docker-compose.yml` + `deploy/Caddyfile` + reset demo  
+5. **Deploy** — `deploy/docker-compose.yml` + `deploy/Caddyfile` + reset demo (Mailpit no expuesto en HTTPS)
 
 ## Stack
 
@@ -78,7 +92,7 @@ Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2.0 async · Alembic · Post
 
 ```bash
 docker run -d --name reservas-pg -e POSTGRES_USER=reservas -e POSTGRES_PASSWORD=reservas -e POSTGRES_DB=reservas -p 5432:5432 postgres:16-alpine
-docker run -d --name reservas-mail -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.21
+docker run -d --name reservas-mail -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.27.4
 
 cd backend
 python -m venv .venv
@@ -109,10 +123,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 - **Día 1:** backend + EXCLUDE gist + disponibilidad + seed clínica + tests  
 - **Día 2:** admin JWT/demo-login + SMTP + frontend `/`, `/cita/:token`, `/admin`  
-- **Día 3:** `deploy/` (Compose + Caddy + Mailpit + reset demo) + README listo para URL HTTPS  
+- **Día 3:** `deploy/` (Compose + Caddy + Mailpit en loopback + reset demo) + README listo para URL HTTPS  
 
 ## Follow-ups explícitos (fuera de este cierre)
 
-- Reprogramación “nueva hora” en `/cita/:token` (SPEC §7; hoy solo cancelación)  
-- SMTP con autenticación para proveedores reales (Resend, etc.)  
+- Reprogramación “nueva hora” en `/cita/:token` (SPEC §7; hoy solo cancelación — el flujo de venta cierra con cancelar)  
 - Pegar URL pública HTTPS y Loom cuando el operador/DNS y el vídeo existan  
+- Smoke `compose up` extremo a extremo en un VPS real (CI ya valida `config` + `build`)  

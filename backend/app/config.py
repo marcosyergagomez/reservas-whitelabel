@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_from: str = "noreply@citas.local"
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
     public_base_url: str = "http://localhost:5173"
     slot_step_minutes: int = Field(default=15, ge=5, le=60)
 

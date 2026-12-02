@@ -26,11 +26,12 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27.4
     restart: unless-stopped
-    command: ["--webroot", "/mail/"]
-    # Bound only on the internal network; reach UI via Caddy /mail/
+    # SMTP only on the Docker network. UI on loopback — never 0.0.0.0 (PII).
+    # Client deploys: remove this service and point SMTP_* at a real provider.
+    ports:
+      - "127.0.0.1:8025:8025"
     expose:
       - "1025"
-      - "8025"
 
   api:
     build:
@@ -51,6 +52,9 @@ services:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-noreply@citas.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in deploy/.env}
       SLOT_STEP_MINUTES: ${SLOT_STEP_MINUTES:-15}
       SEED_ON_START: ${SEED_ON_START:-true}
@@ -89,6 +93,9 @@ services:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-noreply@citas.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in deploy/.env}
 
   caddy:
@@ -97,7 +104,6 @@ services:
     depends_on:
       - api
       - frontend
-      - mailpit
     ports:
       - "80:80"
       - "443:443"

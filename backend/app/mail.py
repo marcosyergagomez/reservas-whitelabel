@@ -59,6 +59,10 @@ def _send_smtp(payload: AppointmentMailPayload) -> None:
     settings = get_settings()
     message = _build_message(payload, settings.smtp_from)
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+        if settings.smtp_starttls:
+            smtp.starttls()
+        if settings.smtp_user:
+            smtp.login(settings.smtp_user, settings.smtp_password)
         smtp.send_message(message)
     logger.info(
         "confirmacion_cita_enviada to=%s business=%s service=%s start=%s",
