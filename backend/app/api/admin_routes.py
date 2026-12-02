@@ -6,13 +6,15 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import admin as admin_svc
 from app.admin_auth import create_admin_token, require_admin, verify_admin_password
 from app.config import get_settings
+from app.config_map import config_from_business
 from app.db import get_session
+from app.rate_limit import client_ip, limiter
 from app.schemas import (
     AdminAppointmentOut,
     AdminLoginRequest,
@@ -41,14 +43,16 @@ def _raise_admin(exc: admin_svc.AdminError) -> None:
 
 
 @router.post("/login", response_model=AdminTokenResponse)
-async def admin_login(body: AdminLoginRequest) -> AdminTokenResponse:
+async def admin_login(request: Request, body: AdminLoginRequest) -> AdminTokenResponse:
+    limiter.hit(f"admin-login:{client_ip(request)}", limit=5, window_seconds=60)
     if not verify_admin_password(body.password):
         raise HTTPException(status_code=401, detail="Contraseña incorrecta.")
     return AdminTokenResponse(access_token=create_admin_token())
 
 
 @router.post("/demo-login", response_model=AdminTokenResponse)
-async def admin_demo_login() -> AdminTokenResponse:
+async def admin_demo_login(request: Request) -> AdminTokenResponse:
+    limiter.hit(f"admin-demo:{client_ip(request)}", limit=10, window_seconds=60)
     if not get_settings().demo_mode:
         raise HTTPException(status_code=404, detail="Acceso demo no disponible.")
     return AdminTokenResponse(access_token=create_admin_token())
@@ -285,21 +289,7 @@ async def admin_get_settings(
         biz = await admin_svc.get_settings_admin(session)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail="Negocio no configurado.") from exc
-    labels = biz.niche_labels or {}
-    return ConfigResponse(
-        business_name=biz.business_name,
-        niche_label_staff=str(labels.get("staff", "Profesional")),
-        niche_label_service=str(labels.get("service", "Servicio")),
-        primary_color=biz.primary_color,
-        logo_url=biz.logo_url,
-        timezone=biz.timezone,
-        min_advance_hours=biz.min_advance_hours,
-        max_advance_days=biz.max_advance_days,
-        cancellation_limit_hours=biz.cancellation_limit_hours,
-        contact_phone=biz.contact_phone,
-        address=biz.address,
-        demo_mode=get_settings().demo_mode,
-    )
+    return config_from_business(biz, demo_mode=get_settings().demo_mode)
 
 
 @router.patch(
@@ -318,18 +308,4 @@ async def admin_patch_settings(
     except admin_svc.AdminError as exc:
         _raise_admin(exc)
         raise  # pragma: no cover
-    labels = biz.niche_labels or {}
-    return ConfigResponse(
-        business_name=biz.business_name,
-        niche_label_staff=str(labels.get("staff", "Profesional")),
-        niche_label_service=str(labels.get("service", "Servicio")),
-        primary_color=biz.primary_color,
-        logo_url=biz.logo_url,
-        timezone=biz.timezone,
-        min_advance_hours=biz.min_advance_hours,
-        max_advance_days=biz.max_advance_days,
-        cancellation_limit_hours=biz.cancellation_limit_hours,
-        contact_phone=biz.contact_phone,
-        address=biz.address,
-        demo_mode=get_settings().demo_mode,
-    )
+    return config_from_business(biz, demo_mode=get_settings().demo_mode)

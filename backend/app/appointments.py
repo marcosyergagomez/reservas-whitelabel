@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,7 +19,7 @@ from app.availability import (
 )
 from app.config import get_settings
 from app.mail import AppointmentMailPayload, send_appointment_confirmation
-from app.models import Appointment, AppointmentStatus, Service
+from app.models import Appointment, AppointmentStatus, ScheduleBlock, Service, Staff
 from app.schemas import (
     AppointmentCreate,
     AppointmentCreated,
@@ -78,7 +78,12 @@ def _to_public(
     )
 
 
-def _to_created(appt: Appointment, *, timezone_name: str) -> AppointmentCreated:
+def _to_created(
+    appt: Appointment,
+    *,
+    timezone_name: str,
+    email_sent: bool = True,
+) -> AppointmentCreated:
     return AppointmentCreated(
         id=appt.id,
         service_id=appt.service_id,
@@ -95,7 +100,82 @@ def _to_created(appt: Appointment, *, timezone_name: str) -> AppointmentCreated:
         timezone=timezone_name,
         manage_url=_manage_url(appt.cancel_token),
         cancel_token=appt.cancel_token,
+        email_sent=email_sent,
     )
+
+
+async def _plan_slot(
+    session: AsyncSession,
+    *,
+    service: Service,
+    staff_id: UUID | None,
+    start_utc: datetime,
+    ignore_appointment_id: UUID | None = None,
+) -> tuple[Staff, datetime, datetime]:
+    """Resolve staff + end/occupy datetimes for a concrete start, or raise 409."""
+    biz = await get_business_settings(session)
+    end_utc = start_utc + timedelta(minutes=service.duration_minutes)
+    occupy_end_utc = end_utc + timedelta(minutes=service.buffer_minutes)
+    local_day = start_utc.astimezone(ZoneInfo(biz.timezone)).date()
+
+    staff_candidates = await resolve_staff_for_service(session, service.id, staff_id)
+    if not staff_candidates:
+        raise AppointmentError(
+            "profesional_no_disponible",
+            "No hay profesional disponible para este servicio.",
+            404,
+        )
+
+    _, _, slots = await compute_availability(
+        session,
+        service_id=service.id,
+        staff_id=staff_id,
+        day=local_day,
+        ignore_appointment_id=ignore_appointment_id,
+    )
+    staff_with_slot = {sid for s_start, _, sid in slots if s_start == start_utc}
+    chosen = next((member for member in staff_candidates if member.id in staff_with_slot), None)
+    if chosen is None:
+        raise AppointmentError(
+            "hueco_no_disponible",
+            "El horario seleccionado ya no está disponible.",
+            409,
+        )
+    return chosen, end_utc, occupy_end_utc
+
+
+async def _assert_no_blocking_schedule(
+    session: AsyncSession,
+    *,
+    staff_id: UUID,
+    start_utc: datetime,
+    occupy_end_utc: datetime,
+) -> None:
+    """Re-check blocks inside the write path (mitigates TOCTOU vs admin blocks)."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+        {"key": f"staff-agenda:{staff_id}"},
+    )
+    hit = (
+        await session.execute(
+            select(ScheduleBlock.id)
+            .where(
+                ScheduleBlock.start_at < occupy_end_utc,
+                ScheduleBlock.end_at > start_utc,
+                or_(
+                    ScheduleBlock.staff_id.is_(None),
+                    ScheduleBlock.staff_id == staff_id,
+                ),
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if hit is not None:
+        raise AppointmentError(
+            "hueco_no_disponible",
+            "El horario seleccionado ya no está disponible.",
+            409,
+        )
 
 
 def _is_exclusion_violation(exc: IntegrityError) -> bool:
@@ -125,33 +205,18 @@ async def create_appointment(
         raise AppointmentError("servicio_no_encontrado", "El servicio no está disponible.", 404)
 
     start_utc = truncate_to_minute(data.start_at)
-    end_utc = start_utc + timedelta(minutes=service.duration_minutes)
-    occupy_end_utc = end_utc + timedelta(minutes=service.buffer_minutes)
-    local_day = start_utc.astimezone(ZoneInfo(biz.timezone)).date()
-
-    staff_candidates = await resolve_staff_for_service(session, service.id, data.staff_id)
-    if not staff_candidates:
-        raise AppointmentError(
-            "profesional_no_disponible",
-            "No hay profesional disponible para este servicio.",
-            404,
-        )
-
-    # One availability pass for the day (all candidates or the chosen staff).
-    _, _, slots = await compute_availability(
+    chosen, end_utc, occupy_end_utc = await _plan_slot(
         session,
-        service_id=service.id,
+        service=service,
         staff_id=data.staff_id,
-        day=local_day,
+        start_utc=start_utc,
     )
-    staff_with_slot = {sid for s_start, _, sid in slots if s_start == start_utc}
-    chosen = next((member for member in staff_candidates if member.id in staff_with_slot), None)
-    if chosen is None:
-        raise AppointmentError(
-            "hueco_no_disponible",
-            "El horario seleccionado ya no está disponible.",
-            409,
-        )
+    await _assert_no_blocking_schedule(
+        session,
+        staff_id=chosen.id,
+        start_utc=start_utc,
+        occupy_end_utc=occupy_end_utc,
+    )
 
     token = _new_cancel_token()
     appointment = Appointment(
@@ -194,7 +259,7 @@ async def create_appointment(
             500,
         )
 
-    await send_appointment_confirmation(
+    email_sent = await send_appointment_confirmation(
         AppointmentMailPayload(
             to_email=loaded.client_email,
             client_name=loaded.client_name,
@@ -206,7 +271,7 @@ async def create_appointment(
         )
     )
 
-    return _to_created(loaded, timezone_name=biz.timezone)
+    return _to_created(loaded, timezone_name=biz.timezone, email_sent=email_sent)
 
 
 async def get_appointment_by_id(
@@ -329,33 +394,19 @@ async def reschedule_appointment_by_token(
         raise AppointmentError("servicio_no_encontrado", "El servicio no está disponible.", 404)
 
     start_utc = truncate_to_minute(data.start_at)
-    end_utc = start_utc + timedelta(minutes=service.duration_minutes)
-    occupy_end_utc = end_utc + timedelta(minutes=service.buffer_minutes)
-    local_day = start_utc.astimezone(ZoneInfo(biz.timezone)).date()
-
-    staff_candidates = await resolve_staff_for_service(session, service.id, data.staff_id)
-    if not staff_candidates:
-        raise AppointmentError(
-            "profesional_no_disponible",
-            "No hay profesional disponible para este servicio.",
-            404,
-        )
-
-    _, _, slots = await compute_availability(
+    chosen, end_utc, occupy_end_utc = await _plan_slot(
         session,
-        service_id=service.id,
+        service=service,
         staff_id=data.staff_id,
-        day=local_day,
+        start_utc=start_utc,
         ignore_appointment_id=appt.id,
     )
-    staff_with_slot = {sid for s_start, _, sid in slots if s_start == start_utc}
-    chosen = next((member for member in staff_candidates if member.id in staff_with_slot), None)
-    if chosen is None:
-        raise AppointmentError(
-            "hueco_no_disponible",
-            "El horario seleccionado ya no está disponible.",
-            409,
-        )
+    await _assert_no_blocking_schedule(
+        session,
+        staff_id=chosen.id,
+        start_utc=start_utc,
+        occupy_end_utc=occupy_end_utc,
+    )
 
     appt.staff_id = chosen.id
     appt.start_at = start_utc
@@ -387,4 +438,17 @@ async def reschedule_appointment_by_token(
             "La cita se actualizó pero no se pudo cargar. Inténtalo de nuevo.",
             500,
         )
-    return _to_created(loaded, timezone_name=biz.timezone)
+
+    email_sent = await send_appointment_confirmation(
+        AppointmentMailPayload(
+            to_email=loaded.client_email,
+            client_name=loaded.client_name,
+            business_name=biz.business_name,
+            service_name=loaded.service.name,
+            staff_name=loaded.staff.name,
+            start_local=_format_local(loaded.start_at, biz.timezone),
+            manage_url=_manage_url(loaded.cancel_token),
+            subject_prefix="Cita actualizada",
+        )
+    )
+    return _to_created(loaded, timezone_name=biz.timezone, email_sent=email_sent)

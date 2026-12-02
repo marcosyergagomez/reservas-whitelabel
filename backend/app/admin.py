@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -234,7 +235,6 @@ async def update_service(
         service.is_active = bool(payload["is_active"])
 
     if buffer_changed or duration_changed:
-        # Duration changes affect end_at of future bookings only if we rewrite them;
         # SPEC requires occupy_end_at recalc when buffer changes. Also keep end_at
         # coherent if duration is edited: recompute from start for confirmed ones.
         stmt = select(Appointment).where(
@@ -246,7 +246,15 @@ async def update_service(
                 appt.end_at = appt.start_at + timedelta(minutes=service.duration_minutes)
             appt.occupy_end_at = appt.end_at + timedelta(minutes=service.buffer_minutes)
 
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise AdminError(
+            "El nuevo buffer/duración solapa citas confirmadas. "
+            "Reprograma o cancela las conflictivas antes de guardar.",
+            409,
+        ) from exc
     await session.refresh(service)
     return ServiceAdminOut.model_validate(service)
 

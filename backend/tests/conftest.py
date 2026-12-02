@@ -1,11 +1,14 @@
-"""Pytest fixtures: real PostgreSQL (gist exclusion requires it)."""
+"""Pytest fixtures: real PostgreSQL via Alembic migrations (gist exclusion)."""
 
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import time
+from pathlib import Path
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -23,7 +26,7 @@ os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-for-prod-32b!")
 
 from app.config import get_settings  # noqa: E402
-from app.db import Base, get_session  # noqa: E402
+from app.db import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import (  # noqa: E402
     BusinessSettings,
@@ -32,59 +35,34 @@ from app.models import (  # noqa: E402
     StaffService,
     WeeklySchedule,
 )
+from app.rate_limit import limiter  # noqa: E402
 
 get_settings.cache_clear()
 TEST_DATABASE_URL = get_settings().database_url
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest_asyncio.fixture(scope="session")
 async def engine():
     eng = create_async_engine(TEST_DATABASE_URL, echo=False)
     async with eng.begin() as conn:
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-        await conn.execute(
-            text(
-                """
-                ALTER TABLE appointments
-                DROP CONSTRAINT IF EXISTS no_overlapping_confirmed_appointments
-                """
-            )
-        )
-        await conn.execute(
-            text(
-                """
-                ALTER TABLE appointments
-                ADD CONSTRAINT no_overlapping_confirmed_appointments
-                EXCLUDE USING gist (
-                  staff_id WITH =,
-                  tstzrange(start_at, occupy_end_at) WITH &&
-                )
-                WHERE (status = 'confirmed')
-                """
-            )
-        )
-        await conn.execute(
-            text(
-                """
-                CREATE INDEX IF NOT EXISTS ix_appointments_staff_confirmed_start
-                ON appointments (staff_id, start_at)
-                WHERE status = 'confirmed'
-                """
-            )
-        )
-        await conn.execute(
-            text(
-                """
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_business_settings_singleton
-                ON business_settings ((true))
-                """
-            )
-        )
+        await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+    await eng.dispose()
+
+    # Apply real Alembic revisions (not a hand-rolled create_all copy).
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_ROOT,
+        env={**os.environ, "DATABASE_URL": TEST_DATABASE_URL},
+        check=True,
+    )
+
+    eng = create_async_engine(TEST_DATABASE_URL, echo=False)
     yield eng
     async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+        await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
     await eng.dispose()
 
 
@@ -175,8 +153,10 @@ async def client(
     async def _override() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
+    limiter.reset()
     app.dependency_overrides[get_session] = _override
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+    limiter.reset()

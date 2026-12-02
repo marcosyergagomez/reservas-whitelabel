@@ -16,11 +16,12 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def verify_admin_password(password: str, settings: Settings | None = None) -> bool:
+    """Constant-time compare via digests so password length is not leaked by timing."""
+    import hashlib
+
     cfg = settings or get_settings()
-    expected = cfg.admin_password.encode("utf-8")
-    provided = password.encode("utf-8")
-    if len(provided) != len(expected):
-        return False
+    expected = hashlib.sha256(cfg.admin_password.encode("utf-8")).digest()
+    provided = hashlib.sha256(password.encode("utf-8")).digest()
     return hmac.compare_digest(provided, expected)
 
 

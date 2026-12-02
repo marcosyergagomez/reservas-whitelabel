@@ -47,7 +47,7 @@ El objetivo no es un SaaS multitenant tipo Calendly, sino una **instancia única
 - **Backend:** Python 3.12 + FastAPI + Pydantic v2 + SQLAlchemy 2.0 (async) + Alembic
 - **Base de datos:** PostgreSQL 16 (restricciones de exclusión nativa para evitar citas duplicadas)
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (mobile-first)
-- **Notificaciones:** Correo transaccional vía SMTP o API de Resend (en local, Mailpit)
+- **Notificaciones:** Correo transaccional vía SMTP (compatible con Resend SMTP u otro proveedor; en local, Mailpit)
 - **Despliegue:** Docker Compose + Caddy (HTTPS automático en subdominio tipo `citas.tudominio.com`)
 
 ## 3. Arquitectura de Personalización Rápida ("White-Label")
@@ -158,7 +158,7 @@ Detalle de la cita y cancelación / nueva hora sin llamar.
 
 ### Panel `/admin`
 
-Agenda del día, filtro por profesional, bloqueo rápido, pestañas de servicios/horarios/marca. Banner demo si `DEMO_MODE=true`.
+Agenda del día, filtro por profesional, bloqueo rápido, pestañas de servicios/equipo/horarios/marca. Banner demo si `DEMO_MODE=true`.
 
 ## 8. Plan de Ejecución (3 días)
 

@@ -206,3 +206,44 @@ async def test_admin_settings_and_service_update(
     )
     assert updated.status_code == 200
     assert updated.json()["buffer_minutes"] == 15
+
+
+@pytest.mark.asyncio
+async def test_service_buffer_change_that_overlaps_returns_409(
+    client: AsyncClient,
+    clinic: dict[str, Any],
+) -> None:
+    """Raising buffer until confirmed appointments collide must not 500."""
+    service = clinic["service"]
+    staff = clinic["staff"]
+    day = next_weekday()
+    first_start = madrid_to_utc(day, 10, 0)
+    # Service is 50 min + 10 buffer → occupy ends 11:00. Second at 11:00 is OK.
+    second_start = madrid_to_utc(day, 11, 0)
+
+    for start, name, email in (
+        (first_start, "Carmen López", "carmen@example.com"),
+        (second_start, "Pedro Navarro", "pedro@example.com"),
+    ):
+        created = await client.post(
+            "/api/appointments",
+            json={
+                "service_id": str(service.id),
+                "staff_id": str(staff.id),
+                "start_at": start.isoformat().replace("+00:00", "Z"),
+                "client_name": name,
+                "client_email": email,
+                "client_phone": "+34600999888",
+            },
+        )
+        assert created.status_code == 201, created.text
+
+    headers = await _admin_headers(client)
+    # Expanding buffer makes first occupy into the second confirmed slot.
+    conflict = await client.patch(
+        f"/api/admin/services/{service.id}",
+        json={"buffer_minutes": 70},
+        headers=headers,
+    )
+    assert conflict.status_code == 409, conflict.text
+    assert "solapa" in conflict.json()["detail"].lower()

@@ -34,9 +34,7 @@ export default function ManageAppointmentPage({ config }: Props) {
 
   const days = useMemo(() => {
     const start = todayInTimezone(config.timezone);
-    return Array.from({ length: Math.min(config.max_advance_days, 14) }, (_, i) =>
-      addDays(start, i),
-    );
+    return Array.from({ length: config.max_advance_days }, (_, i) => addDays(start, i));
   }, [config.max_advance_days, config.timezone]);
 
   useEffect(() => {
@@ -156,7 +154,7 @@ export default function ManageAppointmentPage({ config }: Props) {
     }
     const ics = buildIcs({
       title: `${appt.service_name} — ${config.business_name}`,
-      description: `Con ${appt.staff_name}. Gestiona tu cita: ${appt.manage_url ?? ""}`,
+      description: `Con ${appt.staff_name}.`,
       location: config.address ?? config.business_name,
       startIso: appt.start_at,
       endIso: appt.end_at,

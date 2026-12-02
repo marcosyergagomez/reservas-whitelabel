@@ -59,7 +59,7 @@ No amplíes el alcance. Si hace falta algo fuera de v1, pregunta primero.
 - Backend: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 async, Alembic
 - DB: PostgreSQL 16
 - Frontend: React, TypeScript, Vite, Tailwind (mobile-first)
-- Correo: SMTP / Resend; en local, Mailpit
+- Correo: SMTP (p. ej. Resend SMTP); en local, Mailpit
 - Despliegue: Docker Compose + Caddy
 
 ## Dónde vive cada cosa
@@ -67,7 +67,6 @@ No amplíes el alcance. Si hace falta algo fuera de v1, pregunta primero.
 - `backend/` — FastAPI, modelos, migraciones, disponibilidad, seeds, tests
 - `frontend/` — flujo público `/`, gestión `/cita/:token`, panel `/admin`
 - `deploy/` — Compose, Caddy, reset nocturno de datos demo
-- `docs/` — notas auxiliares (el contrato canónico es `SPEC.md`)
 - `SPEC.md` — alcance y contrato API/datos
 - `README.md` — cara pública del repo (demo, stack, cómo leer el código)
 

@@ -46,9 +46,7 @@ export default function BookingPage({ config }: Props) {
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
   const days = useMemo(() => {
     const start = todayInTimezone(config.timezone);
-    return Array.from({ length: Math.min(config.max_advance_days, 14) }, (_, i) =>
-      addDays(start, i),
-    );
+    return Array.from({ length: config.max_advance_days }, (_, i) => addDays(start, i));
   }, [config.max_advance_days, config.timezone]);
 
   useEffect(() => {
@@ -169,7 +167,7 @@ export default function BookingPage({ config }: Props) {
     }
     const ics = buildIcs({
       title: `${created.service_name} — ${config.business_name}`,
-      description: `Con ${created.staff_name}. Gestiona tu cita: ${created.manage_url ?? ""}`,
+      description: `Con ${created.staff_name}.`,
       location: config.address ?? config.business_name,
       startIso: created.start_at,
       endIso: created.end_at,
@@ -182,6 +180,12 @@ export default function BookingPage({ config }: Props) {
     return (
       <section className="animate-rise space-y-5">
         <BrandHeader config={config} />
+        {created.email_sent === false ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            La cita está reservada, pero no pudimos enviar el correo. Guarda el enlace de gestión
+            de esta pantalla.
+          </p>
+        ) : null}
         <div className="rounded-2xl bg-white/90 p-5 shadow-soft">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/50">
             Cita confirmada
@@ -416,9 +420,29 @@ export default function BookingPage({ config }: Props) {
   );
 }
 
+function isSafeLogoUrl(value: string | null): value is string {
+  if (!value) {
+    return false;
+  }
+  const lowered = value.trim().toLowerCase();
+  if (lowered.startsWith("javascript:") || lowered.startsWith("data:") || lowered.startsWith("vbscript:")) {
+    return false;
+  }
+  return lowered.startsWith("/") || lowered.startsWith("https://") || lowered.startsWith("http://");
+}
+
 function BrandHeader({ config }: { config: BusinessConfig }) {
   return (
     <header className="space-y-2">
+      {isSafeLogoUrl(config.logo_url) ? (
+        <img
+          src={config.logo_url}
+          alt=""
+          className="h-12 w-12 rounded-xl object-cover"
+          width={48}
+          height={48}
+        />
+      ) : null}
       <p
         className="text-xs font-semibold uppercase tracking-[0.16em]"
         style={{ color: "var(--brand)" }}
@@ -427,6 +451,7 @@ function BrandHeader({ config }: { config: BusinessConfig }) {
       </p>
       <h1 className="font-display text-3xl leading-tight text-ink">{config.business_name}</h1>
       {config.address ? <p className="text-sm text-ink/60">{config.address}</p> : null}
+      {config.contact_phone ? <p className="text-sm text-ink/60">{config.contact_phone}</p> : null}
     </header>
   );
 }

@@ -66,6 +66,7 @@ export interface AppointmentPublic {
 
 export interface AppointmentCreated extends AppointmentPublic {
   cancel_token: string;
+  email_sent: boolean;
 }
 
 export interface AppointmentCreatePayload {

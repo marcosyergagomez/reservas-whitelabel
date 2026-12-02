@@ -5,12 +5,24 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, time
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import AppointmentStatus
 
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_PHONE = re.compile(r"^\+?[\d\s().-]{6,40}$")
+
+
+def _safe_url(value: str | None) -> str | None:
+    if value is None or value == "":
+        return None
+    stripped = value.strip()
+    lowered = stripped.lower()
+    if lowered.startswith(("javascript:", "data:", "vbscript:")):
+        raise ValueError("URL no puede usar esquemas inseguros.")
+    return stripped
 
 
 
@@ -70,6 +82,14 @@ class AppointmentCreate(BaseModel):
     client_phone: str = Field(min_length=6, max_length=40)
     notes: str | None = Field(default=None, max_length=1000)
 
+    @field_validator("client_phone")
+    @classmethod
+    def phone_must_look_valid(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE.fullmatch(cleaned) or not any(ch.isdigit() for ch in cleaned):
+            raise ValueError("El teléfono no tiene un formato válido.")
+        return cleaned
+
     @field_validator("start_at")
     @classmethod
     def start_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
@@ -119,6 +139,7 @@ class AppointmentCreated(AppointmentPublic):
     """Returned only on create / manage-by-token (client already holds the token)."""
 
     cancel_token: str
+    email_sent: bool = True
 
 
 # --- Admin ---
@@ -204,7 +225,7 @@ class ServiceCreate(BaseModel):
 
 class ServiceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=2000)
     duration_minutes: int | None = Field(default=None, ge=5, le=480)
     buffer_minutes: int | None = Field(default=None, ge=0, le=240)
     price_cents: int | None = Field(default=None, ge=0)
@@ -231,14 +252,24 @@ class StaffCreate(BaseModel):
     is_active: bool = True
     service_ids: list[UUID] = Field(default_factory=list)
 
+    @field_validator("avatar_url")
+    @classmethod
+    def avatar_url_must_be_safe(cls, value: str | None) -> str | None:
+        return _safe_url(value)
+
 
 class StaffUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     role_title: str | None = Field(default=None, min_length=1, max_length=120)
-    avatar_url: str | None = None
+    avatar_url: str | None = Field(default=None, max_length=500)
     email: EmailStr | None = None
     is_active: bool | None = None
     service_ids: list[UUID] | None = None
+
+    @field_validator("avatar_url")
+    @classmethod
+    def avatar_url_must_be_safe(cls, value: str | None) -> str | None:
+        return _safe_url(value)
 
 
 class WeeklyScheduleOut(BaseModel):
@@ -288,10 +319,18 @@ class SettingsUpdate(BaseModel):
     @field_validator("logo_url")
     @classmethod
     def logo_url_must_be_safe(cls, value: str | None) -> str | None:
-        if value is None or value == "":
-            return None
-        lowered = value.strip().lower()
-        if lowered.startswith(("javascript:", "data:", "vbscript:")):
-            raise ValueError("logo_url no puede usar esquemas inseguros.")
-        return value.strip()
+        return _safe_url(value)
+
+    @field_validator("timezone")
+    @classmethod
+    def timezone_must_be_iana(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(
+                "timezone debe ser una zona IANA válida (p. ej. Europe/Madrid)."
+            ) from exc
+        return value
 
