@@ -22,6 +22,19 @@ type Tab = "agenda" | "services" | "schedules" | "brand";
 const DAY_NAMES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const TOKEN_KEY = "reservas_admin_token";
 
+function statusLabel(status: AppointmentStatus): string {
+  switch (status) {
+    case "confirmed":
+      return "Confirmada";
+    case "cancelled":
+      return "Cancelada";
+    case "completed":
+      return "Completada";
+    case "no_show":
+      return "No presentado";
+  }
+}
+
 interface Props {
   config: BusinessConfig;
 }
@@ -359,7 +372,7 @@ export default function AdminPage({ config }: Props) {
                         {appt.client_name} · {appt.staff_name}
                       </p>
                       <p className="mt-1 text-xs uppercase tracking-wide text-ink/45">
-                        {appt.status}
+                        {statusLabel(appt.status)}
                       </p>
                     </div>
                   </div>
