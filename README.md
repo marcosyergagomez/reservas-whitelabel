@@ -65,5 +65,6 @@ npm run dev
 ## Estado
 
 - **Día 1 (backend):** FastAPI + modelos + Alembic con `EXCLUDE` gist (`occupy_end_at`) + disponibilidad + seed clínica + tests de reglas. Swagger en `:8000/docs`.
-- **Día 2 (en curso):** API admin (JWT + demo-login) + SMTP a Mailpit + frontend React (`/`, `/cita/:token`, `/admin`). Compose/Caddy y demo HTTPS pública = Día 3.
+- **Día 2 (local):** API admin (JWT + demo-login) + SMTP a Mailpit + frontend React (`/`, `/cita/:token`, `/admin`). Flujo feliz verificado en viewport móvil.
+- **Día 3:** Compose/Caddy, reset demo y demo HTTPS pública.
 - Variables locales extra: `ADMIN_PASSWORD`, `JWT_SECRET` (ver `backend/.env.example`).
