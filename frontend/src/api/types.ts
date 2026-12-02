@@ -78,6 +78,11 @@ export interface AppointmentCreatePayload {
   notes?: string | null;
 }
 
+export interface AppointmentReschedulePayload {
+  start_at: string;
+  staff_id: string | null;
+}
+
 export interface AdminTokenResponse {
   access_token: string;
   token_type: string;

@@ -45,7 +45,7 @@ def _build_message(payload: AppointmentMailPayload, from_addr: str) -> EmailMess
                 f"Profesional: {_sanitize_header(payload.staff_name)}",
                 f"Fecha y hora: {_sanitize_header(payload.start_local)}",
                 "",
-                "Para ver o cancelar tu cita:",
+                "Para ver, cancelar o cambiar la hora de tu cita:",
                 _sanitize_header(payload.manage_url),
                 "",
                 "Gracias.",

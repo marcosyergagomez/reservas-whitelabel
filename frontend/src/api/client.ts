@@ -4,6 +4,7 @@ import type {
   AppointmentCreatePayload,
   AppointmentCreated,
   AppointmentPublic,
+  AppointmentReschedulePayload,
   AppointmentStatus,
   AvailabilityResponse,
   BusinessConfig,
@@ -96,6 +97,12 @@ export const api = {
   cancelManagedAppointment: (token: string) =>
     request<AppointmentPublic>(`/api/appointments/manage/${token}/cancel`, {
       method: "POST",
+    }),
+
+  rescheduleManagedAppointment: (token: string, payload: AppointmentReschedulePayload) =>
+    request<AppointmentCreated>(`/api/appointments/manage/${token}/reschedule`, {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   adminLogin: (password: string) =>

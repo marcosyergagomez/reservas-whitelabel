@@ -29,7 +29,7 @@ No es un Calendly multitenant. Una instancia = un negocio. El valor es clonarla,
 ### Cómo probar el flujo feliz
 
 1. Abre la URL en el móvil → elige tratamiento → hueco → datos mínimos → confirma (la UI ya muestra el enlace de gestión)  
-2. Cancela desde `/cita/:token` (desde la confirmación o desde el correo)  
+2. Desde `/cita/:token` (confirmación o correo): cancela o cambia la hora  
 3. Entra en `/admin` → **Acceso Demo** → comprueba la agenda del día  
 
 Para **inspeccionar el correo** en el escaparate (operador, no el público):
@@ -127,6 +127,5 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 ## Follow-ups explícitos (fuera de este cierre)
 
-- Reprogramación “nueva hora” en `/cita/:token` (SPEC §7; hoy solo cancelación — el flujo de venta cierra con cancelar)  
 - Pegar URL pública HTTPS y Loom cuando el operador/DNS y el vídeo existan  
 - Smoke `compose up` extremo a extremo en un VPS real (CI ya valida `config` + `build`)  

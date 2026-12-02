@@ -131,10 +131,12 @@ async def compute_availability(
     service_id: UUID,
     staff_id: UUID | None,
     day: date,
+    ignore_appointment_id: UUID | None = None,
 ) -> tuple[BusinessSettings, Service, list[tuple[datetime, datetime, UUID]]]:
     """
     Return (settings, service, slots) where each slot is (start_utc, end_utc, staff_id).
     end_utc is the service end (without buffer). Occupancy uses duration+buffer.
+    ignore_appointment_id: omit that confirmed row (used when validating a reschedule).
     """
     biz = await get_business_settings(session)
     service_result = await session.execute(
@@ -199,15 +201,16 @@ async def compute_availability(
                 (as_utc(block.start_at), as_utc(block.end_at))
             )
 
+    appt_filters = [
+        Appointment.staff_id.in_(staff_ids),
+        Appointment.status == AppointmentStatus.confirmed,
+        Appointment.start_at < day_end_utc,
+        Appointment.occupy_end_at > day_start_utc,
+    ]
+    if ignore_appointment_id is not None:
+        appt_filters.append(Appointment.id != ignore_appointment_id)
     appt_rows = (
-        await session.execute(
-            select(Appointment).where(
-                Appointment.staff_id.in_(staff_ids),
-                Appointment.status == AppointmentStatus.confirmed,
-                Appointment.start_at < day_end_utc,
-                Appointment.occupy_end_at > day_start_utc,
-            )
-        )
+        await session.execute(select(Appointment).where(*appt_filters))
     ).scalars().all()
     appts_by_staff: dict[UUID, list[tuple[datetime, datetime]]] = defaultdict(list)
     for appt in appt_rows:

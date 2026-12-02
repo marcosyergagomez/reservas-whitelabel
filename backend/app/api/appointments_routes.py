@@ -1,4 +1,4 @@
-"""Public appointment create / manage / cancel."""
+"""Public appointment create / manage / cancel / reschedule."""
 
 from typing import Annotated
 
@@ -10,9 +10,15 @@ from app.appointments import (
     cancel_appointment_by_token,
     create_appointment,
     get_appointment_by_token,
+    reschedule_appointment_by_token,
 )
 from app.db import get_session
-from app.schemas import AppointmentCreate, AppointmentCreated, AppointmentPublic
+from app.schemas import (
+    AppointmentCreate,
+    AppointmentCreated,
+    AppointmentPublic,
+    AppointmentReschedule,
+)
 
 router = APIRouter(tags=["appointments"])
 
@@ -60,6 +66,22 @@ async def cancel_appointment(
 ) -> AppointmentPublic:
     try:
         return await cancel_appointment_by_token(session, cancel_token)
+    except AppointmentError as exc:
+        _raise_appointment_error(exc)
+        raise  # pragma: no cover
+
+
+@router.post(
+    "/appointments/manage/{cancel_token}/reschedule",
+    response_model=AppointmentCreated,
+)
+async def reschedule_appointment(
+    cancel_token: CancelTokenPath,
+    body: AppointmentReschedule,
+    session: AsyncSession = Depends(get_session),
+) -> AppointmentCreated:
+    try:
+        return await reschedule_appointment_by_token(session, cancel_token, body)
     except AppointmentError as exc:
         _raise_appointment_error(exc)
         raise  # pragma: no cover

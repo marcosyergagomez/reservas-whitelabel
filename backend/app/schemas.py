@@ -80,6 +80,22 @@ class AppointmentCreate(BaseModel):
         return value
 
 
+class AppointmentReschedule(BaseModel):
+    """New start (and optional staff) for manage-by-token reschedule."""
+
+    start_at: datetime
+    staff_id: UUID | None = None
+
+    @field_validator("start_at")
+    @classmethod
+    def start_at_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(
+                "start_at debe incluir zona horaria (offset o Z), no una fecha ingenua."
+            )
+        return value
+
+
 class AppointmentPublic(BaseModel):
     """Safe public view — never includes cancel_token in list endpoints."""
 

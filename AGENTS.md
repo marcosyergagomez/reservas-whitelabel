@@ -97,15 +97,15 @@ Un caso nuevo entra en el módulo de esa tarea:
 
 - `models` / migraciones — tablas y exclusión gist
 - `availability` — huecos libres
-- `appointments` — crear / cancelar / gestionar por token
+- `appointments` — crear / cancelar / reprogramar / gestionar por token
 - `admin` — login, demo-login, agenda, bloques, CRUD
-- `mail` — confirmación y enlaces de gestión
+- `mail` — confirmación y enlaces de gestión (ver / cancelar / cambiar hora)
 - `seed` — datos demo por nicho (clínica de fisioterapia por defecto)
 
 ## Frontend (no mezclar)
 
 - Flujo público de 3 pasos fuera del panel admin
-- `/cita/:token` — cliente final
+- `/cita/:token` — cliente final (detalle, cancelar o cambiar hora)
 - `/admin` — agenda y configuración; banner solo si `DEMO_MODE=true`
 - Branding desde `/api/config`
 - `.ics` en el cliente tras confirmar; sin APIs externas de calendario

@@ -200,7 +200,7 @@ export default function BookingPage({ config }: Props) {
             </button>
             {created.manage_url ? (
               <Link className="btn-ghost text-center" to={`/cita/${created.cancel_token}`}>
-                Ver o cancelar cita
+                Ver, cancelar o cambiar hora
               </Link>
             ) : null}
           </div>

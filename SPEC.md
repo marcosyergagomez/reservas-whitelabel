@@ -125,12 +125,14 @@ Entrada: `service_id`, `staff_id` (o “cualquiera”) y `date` (`YYYY-MM-DD`).
 - `POST /api/appointments`
 - `GET /api/appointments/manage/{cancel_token}`
 - `POST /api/appointments/manage/{cancel_token}/cancel`
+- `POST /api/appointments/manage/{cancel_token}/reschedule`
 
 Notas de contrato:
 
 - Cada hueco de `GET /api/availability` trae `staff_id`. Si el cliente eligió un hueco concreto, `POST /api/appointments` debe reenviar ese `staff_id`. Solo omitirlo cuando la UI diga explícitamente «Sin preferencia» (el backend asigna el primer profesional libre, ordenado por nombre).
 - `start_at` debe ser timezone-aware (offset o `Z`); se normaliza al minuto. Naive → **422**.
 - `occupy_end_at` se fija al crear con el `buffer_minutes` del servicio. Si más adelante se cambia el buffer en admin, hay que recalcular `occupy_end_at` de las citas `confirmed` afectadas (no queda implícito).
+- `POST .../reschedule` body: `start_at` (+ `staff_id` si el hueco lo exige, igual que create). Solo citas `confirmed`; antelación = `cancellation_limit_hours` respecto al `start_at` actual; recalcula `end_at` / `occupy_end_at`; mismo `id` y `cancel_token`.
 
 ### Administración (sesión/JWT)
 

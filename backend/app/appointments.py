@@ -20,7 +20,12 @@ from app.availability import (
 from app.config import get_settings
 from app.mail import AppointmentMailPayload, send_appointment_confirmation
 from app.models import Appointment, AppointmentStatus, Service
-from app.schemas import AppointmentCreate, AppointmentCreated, AppointmentPublic
+from app.schemas import (
+    AppointmentCreate,
+    AppointmentCreated,
+    AppointmentPublic,
+    AppointmentReschedule,
+)
 from app.timeutil import as_utc, truncate_to_minute, utc_now
 
 # PostgreSQL exclusion_violation
@@ -272,3 +277,114 @@ async def cancel_appointment_by_token(
     await session.commit()
 
     return _to_public(appt, timezone_name=biz.timezone, manage_url=None)
+
+
+async def reschedule_appointment_by_token(
+    session: AsyncSession,
+    cancel_token: str,
+    data: AppointmentReschedule,
+) -> AppointmentCreated:
+    biz = await get_business_settings(session)
+    stmt = (
+        select(Appointment)
+        .options(selectinload(Appointment.service), selectinload(Appointment.staff))
+        .where(Appointment.cancel_token == cancel_token)
+    )
+    appt = (await session.execute(stmt)).scalar_one_or_none()
+    if appt is None:
+        raise AppointmentError("cita_no_encontrada", "No encontramos esa cita.", 404)
+
+    if appt.status == AppointmentStatus.cancelled:
+        raise AppointmentError(
+            "cita_no_reprogramable",
+            "Esta cita no se puede reprogramar en su estado actual.",
+            409,
+        )
+
+    if appt.status != AppointmentStatus.confirmed:
+        raise AppointmentError(
+            "cita_no_reprogramable",
+            "Esta cita no se puede reprogramar en su estado actual.",
+            409,
+        )
+
+    now = utc_now()
+    limit = as_utc(appt.start_at) - timedelta(hours=biz.cancellation_limit_hours)
+    if now > limit:
+        raise AppointmentError(
+            "fuera_de_plazo",
+            (
+                f"No se puede cambiar con menos de "
+                f"{biz.cancellation_limit_hours} horas de antelación."
+            ),
+            409,
+        )
+
+    service = (
+        await session.execute(
+            select(Service).where(Service.id == appt.service_id, Service.is_active.is_(True))
+        )
+    ).scalar_one_or_none()
+    if service is None:
+        raise AppointmentError("servicio_no_encontrado", "El servicio no está disponible.", 404)
+
+    start_utc = truncate_to_minute(data.start_at)
+    end_utc = start_utc + timedelta(minutes=service.duration_minutes)
+    occupy_end_utc = end_utc + timedelta(minutes=service.buffer_minutes)
+    local_day = start_utc.astimezone(ZoneInfo(biz.timezone)).date()
+
+    staff_candidates = await resolve_staff_for_service(session, service.id, data.staff_id)
+    if not staff_candidates:
+        raise AppointmentError(
+            "profesional_no_disponible",
+            "No hay profesional disponible para este servicio.",
+            404,
+        )
+
+    _, _, slots = await compute_availability(
+        session,
+        service_id=service.id,
+        staff_id=data.staff_id,
+        day=local_day,
+        ignore_appointment_id=appt.id,
+    )
+    staff_with_slot = {sid for s_start, _, sid in slots if s_start == start_utc}
+    chosen = next((member for member in staff_candidates if member.id in staff_with_slot), None)
+    if chosen is None:
+        raise AppointmentError(
+            "hueco_no_disponible",
+            "El horario seleccionado ya no está disponible.",
+            409,
+        )
+
+    appt.staff_id = chosen.id
+    appt.start_at = start_utc
+    appt.end_at = end_utc
+    appt.occupy_end_at = occupy_end_utc
+
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        if _is_exclusion_violation(exc):
+            raise AppointmentError(
+                "conflicto_agenda",
+                "Ese horario acaba de ser reservado. Elige otro hueco.",
+                409,
+            ) from exc
+        raise AppointmentError(
+            "conflicto_datos",
+            "No se pudo guardar la cita por un conflicto de datos.",
+            409,
+        ) from exc
+
+    await session.commit()
+
+    loaded = await get_appointment_by_id(session, appt.id)
+    if loaded is None:
+        raise AppointmentError(
+            "cita_no_recuperada",
+            "La cita se actualizó pero no se pudo cargar. Inténtalo de nuevo.",
+            500,
+        )
+    return _to_created(loaded, timezone_name=biz.timezone)
